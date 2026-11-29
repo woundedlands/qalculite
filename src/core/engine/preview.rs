@@ -7,6 +7,23 @@ const PREVIEW_START_TIMEOUT: Duration = Duration::from_secs(2);
 const PREVIEW_TIMEOUT: Duration = Duration::from_millis(700);
 
 impl Engine {
+    pub(crate) fn literal_preview(expression: &str, options: Options) -> Option<&str> {
+        // Short canonical decimal integers display unchanged in the default mode.
+        (options == Options::default()
+            && (expression == "0"
+                || (!expression.is_empty()
+                    && expression.len() <= 9
+                    && !expression.starts_with('0')
+                    && expression.bytes().all(|byte| byte.is_ascii_digit()))))
+        .then_some(expression)
+    }
+
+    pub(crate) fn warm_preview(&mut self, options: Options) {
+        if self.session.is_none() {
+            let _ = self.preview("0", options);
+        }
+    }
+
     pub(crate) fn isolated_preview() -> Self {
         Self {
             isolated: true,

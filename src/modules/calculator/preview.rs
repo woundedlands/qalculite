@@ -8,9 +8,6 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::Duration;
-
-const DEBOUNCE: Duration = Duration::from_millis(125);
 
 pub(super) struct Preview {
     worker: Rc<RefCell<Option<Worker>>>,
@@ -34,6 +31,14 @@ impl Preview {
                 return;
             }
 
+            let options = selected_options(&window);
+            let literal = Engine::literal_preview(expression, options);
+            if let Some(value) = literal {
+                window.set_preview_parsed(value.into());
+                window.set_preview_answer(value.into());
+                window.set_preview_pending(false);
+            }
+
             let mut worker = active_worker.borrow_mut();
             if worker.is_none() {
                 *worker = Worker::start(weak.clone(), current.clone()).ok();
@@ -44,16 +49,18 @@ impl Preview {
                     .send(Request {
                         generation,
                         expression: expression.into(),
-                        options: selected_options(&window),
+                        options,
                     })
                     .is_ok()
             });
 
             if queued {
-                window.set_preview_pending(true);
+                window.set_preview_pending(literal.is_none());
             } else {
                 *worker = None;
-                clear(&window);
+                if literal.is_none() {
+                    clear(&window);
+                }
             }
         });
 
@@ -102,17 +109,17 @@ impl Worker {
             .spawn(move || {
                 let mut engine = Engine::isolated_preview();
                 while let Ok(mut request) = receiver.recv() {
-                    loop {
-                        match receiver.recv_timeout(DEBOUNCE) {
-                            Ok(newer) => request = newer,
-                            Err(mpsc::RecvTimeoutError::Timeout) => break,
-                            Err(mpsc::RecvTimeoutError::Disconnected) => return,
-                        }
+                    for newer in receiver.try_iter() {
+                        request = newer;
                     }
                     if request.generation != current.load(Relaxed) {
                         continue;
                     }
 
+                    if Engine::literal_preview(&request.expression, request.options).is_some() {
+                        engine.warm_preview(request.options);
+                        continue;
+                    }
                     let result = engine.preview(&request.expression, request.options);
                     let current = current.clone();
                     if window

@@ -9,7 +9,7 @@ The editor starts focused. Enter and the on-screen equals key submit the express
 Rust owns the worker lifecycle and the in-memory history model. The view holds the current text, mode selections, panel, and theme. A successful calculation updates the parsed and selectable result fields. An error leaves the last successful result visible. Native keyboard navigation and text selection remain available while an expression runs.
 
 
-Typing queues a preview after 125 ms of idle time. A generation counter rejects responses from earlier edits and from jobs cancelled by explicit submission. The preview uses a separate lazy worker and updates only the visible parsed expression and result. An explicit submit records history and advances the committed answer. Blank or incomplete text falls back to the most recent committed result.
+Typing queues a preview immediately. The worker takes the latest queued expression and skips superseded edits. Short canonical decimal integers in the default mode display immediately and warm the engine in the background. A generation counter rejects responses from earlier edits and from jobs cancelled by explicit submission. The preview uses a separate lazy worker and updates only the visible parsed expression and result. An explicit submit records history and advances the committed answer. Blank or incomplete text falls back to the most recent committed result.
 
 The debug script runner exercises the same Slint events and Rust workers with a minimal software window. It writes snapshots of the actual client area, and separates first off-screen frame timing from submitted calculation timing. The native title bar and desktop compositor are outside the snapshot.
 

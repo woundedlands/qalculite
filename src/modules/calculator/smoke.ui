@@ -1,5 +1,9 @@
 expect-layout wide
 # Run with qalculite --ui-script src/modules/calculator/smoke.ui.
+type 123
+expect-shown 123
+expect
+press Escape
 type 4 × √(2)
 wait-preview
 expect-shown ≈ 5.656854249
