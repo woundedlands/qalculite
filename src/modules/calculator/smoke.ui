@@ -1,0 +1,151 @@
+expect-layout wide
+# Run with qalculite --ui-script src/modules/calculator/smoke.ui.
+type 4 × √(2)
+wait-preview
+expect-shown ≈ 5.656854249
+expect
+screenshot work/calculator-preview.bmp
+press Enter
+wait
+expect ≈ 5.656854249
+expect-status
+advance 260
+screenshot work/calculator-light.bmp
+
+# Capture the hover transition and click ripple with the virtual animation clock.
+press Escape
+move 326 326
+screenshot work/calculator-hover-start.bmp
+advance 90
+screenshot work/calculator-hover.bmp
+click 326 326
+advance 45
+screenshot work/calculator-ripple.bmp
+advance 220
+screenshot work/calculator-ripple-end.bmp
+
+click 448 178
+advance 260
+screenshot work/calculator-dark.bmp
+click 448 178
+advance 260
+screenshot work/calculator-dusk.bmp
+
+press Escape
+type 60 mph to km/h
+wait-preview
+expect-shown 96.56064 km/h
+expect ≈ 5.656854249
+press Enter
+wait
+expect 96.56064 km/h
+expect-status
+press Escape
+type draft
+press Up
+expect-input 60 mph to km/h
+press Down
+expect-input draft
+
+# Exercise numbers and equals through pointer events.
+press Escape
+click 273 285
+click 273 324
+wait-preview
+expect-shown 74
+expect 96.56064 km/h
+click 465 388
+wait
+expect 74
+expect-status
+
+# Check that previews did not replace the previous answer.
+press Escape
+type 7*8
+wait-preview
+expect-shown 56
+press Escape
+type ans+1
+wait-preview
+expect-shown 74
+press Enter
+wait
+expect 75
+
+click 100 179
+advance 260
+screenshot work/calculator-history.bmp
+click 172 179
+advance 260
+screenshot work/calculator-conversion.bmp
+click 34 179
+
+# The output base picker is a popup.
+press Escape
+click 408 210
+advance 260
+screenshot work/calculator-base-picker.bmp
+press Down
+press Enter
+type 31
+wait-preview
+expect-shown 0x1F
+press Enter
+wait
+expect 0x1F
+
+
+# The same shape selects the same layout at every scale.
+resize 399 432
+expect-layout compact
+resize 400 432
+expect-layout wide
+resize 400 520
+expect-layout compact
+resize 350 432
+expect-layout compact
+expect-scale 0.875
+expect-text-scale 0.9
+screenshot work/calculator-compact-narrow.bmp
+resize 350 260
+expect-layout wide
+expect-text-scale 0.9
+resize 350 650
+expect-layout compact
+expect-text-scale 0.9
+screenshot work/calculator-tall.bmp
+resize 700 864
+expect-layout compact
+expect-scale 1.75
+
+resize 250 216
+expect-layout wide
+expect-scale 0.5
+screenshot work/calculator-half-scale.bmp
+resize 1000 864
+expect-layout wide
+expect-scale 2
+screenshot work/calculator-double-scale.bmp
+
+# Use actual pointer coordinates in the large layout.
+press Escape
+click 546 570
+expect-input 7
+click 930 776
+wait
+expect 0x7
+type 89
+click 930 570
+expect-input 78
+click 930 66
+expect-input
+
+resize 5000 4320
+expect-layout wide
+expect-scale 10
+resize 7680 4320
+expect-layout wide
+expect-scale 10
+resize 3500 4320
+expect-layout compact
+expect-scale 8.75

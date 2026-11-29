@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+export struct Palette {
+    name: string,
+    canvas: color,
+    surface: color,
+    key: color,
+    function-key: color,
+    border: color,
+    ink: color,
+    secondary: color,
+    accent: color,
+    on-accent: color,
+    error: color,
+}
+
+export global Theme {
+    in-out property <int> index: 0;
+    out property <Palette> colors: palettes[index];
+    out property <[Palette]> palettes: [
+        {
+            name: "Light",
+            canvas: #f0f2f3, surface: #ffffff, key: #ffffff,
+            function-key: #e7ecee, border: #d5dde0,
+            ink: #18282d, secondary: #53646a,
+            accent: #126456, on-accent: #ffffff, error: #aa3936,
+        },
+        {
+            name: "Dark",
+            canvas: #15191f, surface: #1e242c, key: #272f39,
+            function-key: #222b35, border: #34404f,
+            ink: #eef3f7, secondary: #abb8c8,
+            accent: #9bcbff, on-accent: #142b43, error: #ffb4a9,
+        },
+        {
+            name: "Dusk",
+            canvas: #241e2d, surface: #30273c, key: #41334f,
+            function-key: #382c46, border: #554265,
+            ink: #f7eefc, secondary: #d5c4e2,
+            accent: #f3bc93, on-accent: #38201f, error: #ffb4bb,
+        },
+    ];
+
+    public function next() {
+        index = Math.mod(index + 1, palettes.length);
+    }
+}
+

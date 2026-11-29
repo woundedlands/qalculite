@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Viewport } from "viewport.slint";
+import { CalcButton } from "button.slint";
+
+struct KeySpec {
+    label: string,
+    value: string,
+    description: string,
+    edit: bool,
+}
+
+component KeyRows inherits VerticalLayout {
+    in property <[[KeySpec]]> rows;
+    in property <bool> scientific;
+    callback insert(string);
+    callback edit(string);
+
+    spacing: 3 * Viewport.unit;
+
+    for row[row-index] in rows: HorizontalLayout {
+        spacing: 3 * Viewport.unit;
+        vertical-stretch: 1;
+        for key[column] in row: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 21 * Viewport.unit;
+            min-height: 24 * Viewport.unit;
+            if key.label == "": HorizontalLayout {
+                spacing: 1 * Viewport.unit;
+                for direction[index] in row-index == 0 ? ["↑", "↓"] : ["‹", "›"]: CalcButton {
+                    min-width: 0px;
+                    horizontal-stretch: 1;
+                    label: direction;
+                    description: (row-index == 0 ? ["Previous expression", "Next expression"] :
+                        ["Move caret left", "Move caret right"])[index];
+                    function-key: true;
+                    pressed => { root.edit((row-index == 0 ? ["previous", "next"] : ["left", "right"])[index]); }
+                }
+            }
+            if key.label != "": CalcButton {
+                label: key.label;
+                description: key.description;
+                label-size: key.label == "EXP" ? 10 * Viewport.text-unit : 13 * Viewport.text-unit;
+                function-key: root.scientific || column == 3 || row-index == 0;
+                pressed => {
+                    if (key.edit) {
+                        root.edit(key.value);
+                    } else {
+                        root.insert(key.value);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Keypad inherits HorizontalLayout {
+    in property <bool> busy;
+    in property <bool> compact;
+    callback insert(string);
+    callback edit(string);
+    callback submit();
+
+    spacing: 8 * Viewport.unit;
+
+    if !compact: KeyRows {
+        scientific: true;
+        horizontal-stretch: 4;
+        insert(value) => { root.insert(value); }
+        edit(action) => { root.edit(action); }
+        rows: [
+            [
+                { label: "STO", value: "store", description: "Store answer as a variable", edit: true },
+                { label: "f(x)", value: "functions", description: "Functions", edit: true },
+                { label: "0xff", value: "0x", description: "Hexadecimal prefix", edit: false },
+                { label: "10ˣ", value: "10^(", description: "Power of ten", edit: false },
+            ],
+            [
+                { label: "x!", value: "!", description: "Factorial", edit: false },
+                { label: "ln", value: "ln(", description: "Natural logarithm", edit: false },
+                { label: "√", value: "sqrt(", description: "Square root", edit: false },
+                { label: "e", value: "e", description: "Euler's number", edit: false },
+            ],
+            [
+                { label: "mod", value: " mod ", description: "Modulo", edit: false },
+                { label: "x̄", value: "mean(", description: "Mean", edit: false },
+                { label: "Σ", value: "sum(", description: "Sum", edit: false },
+                { label: "π", value: "π", description: "Pi", edit: false },
+            ],
+            [
+                { label: "sin", value: "sin(", description: "Sine", edit: false },
+                { label: "cos", value: "cos(", description: "Cosine", edit: false },
+                { label: "tan", value: "tan(", description: "Tangent", edit: false },
+                { label: "i", value: "i", description: "Imaginary unit", edit: false },
+            ],
+            [
+                { label: "x", value: "x", description: "x", edit: false },
+                { label: "y", value: "y", description: "y", edit: false },
+                { label: "z", value: "z", description: "z", edit: false },
+                { label: "x =", value: " = ", description: "Insert equality", edit: false },
+            ],
+            [
+                { label: "u", value: "conversion", description: "Conversions", edit: true },
+                { label: "kg", value: " kg", description: "Kilograms", edit: false },
+                { label: "$", value: " USD", description: "US dollars", edit: false },
+                { label: "x →", value: " to ", description: "Convert to", edit: false },
+            ],
+        ];
+    }
+
+    HorizontalLayout {
+        spacing: 3 * Viewport.unit;
+        horizontal-stretch: 6;
+
+        if !root.compact: KeyRows {
+            scientific: true;
+            horizontal-stretch: 1;
+            edit(action) => { root.edit(action); }
+            insert(value) => { root.insert(value); }
+            rows: [
+                [{ label: "", value: "", description: "", edit: false }],
+                [{ label: "", value: "", description: "", edit: false }],
+                [{ label: "%", value: "%", description: "%", edit: false }],
+                [{ label: "±", value: "±", description: "Plus or minus", edit: false }],
+                [{ label: ",", value: ",", description: "Argument separator", edit: false }],
+            ];
+        }
+
+        KeyRows {
+            horizontal-stretch: 4;
+            insert(value) => { root.insert(value); }
+            edit(action) => { root.edit(action); }
+            rows: [
+                [
+                    { label: "(x)", value: "wrap", description: "Wrap in parentheses", edit: true },
+                    { label: "(", value: "(", description: "(", edit: false },
+                    { label: ")", value: ")", description: ")", edit: false },
+                    { label: "xʸ", value: "^", description: "Power", edit: false },
+                ],
+                [
+                    { label: "7", value: "7", description: "7", edit: false },
+                    { label: "8", value: "8", description: "8", edit: false },
+                    { label: "9", value: "9", description: "9", edit: false },
+                    { label: "÷", value: "÷", description: "Divide", edit: false },
+                ],
+                [
+                    { label: "4", value: "4", description: "4", edit: false },
+                    { label: "5", value: "5", description: "5", edit: false },
+                    { label: "6", value: "6", description: "6", edit: false },
+                    { label: "×", value: "×", description: "Multiply", edit: false },
+                ],
+                [
+                    { label: "1", value: "1", description: "1", edit: false },
+                    { label: "2", value: "2", description: "2", edit: false },
+                    { label: "3", value: "3", description: "3", edit: false },
+                    { label: "−", value: "−", description: "Subtract", edit: false },
+                ],
+                [
+                    { label: "0", value: "0", description: "0", edit: false },
+                    { label: ".", value: ".", description: ".", edit: false },
+                    { label: "EXP", value: "E", description: "Scientific exponent", edit: false },
+                    { label: "+", value: "+", description: "Add", edit: false },
+                ],
+            ];
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 21 * Viewport.unit;
+            min-height: 132 * Viewport.unit;
+            private property <length> row-height: (self.height - 12 * Viewport.unit) / 5;
+
+            for label[index] in ["C", "DEL", "ANS", "="]: CalcButton {
+                width: parent.width;
+                y: index * (parent.row-height + 3 * Viewport.unit);
+                height: index == 3 ? 2 * parent.row-height + 3 * Viewport.unit : parent.row-height;
+                label: label;
+                description: ["Clear expression", "Delete previous character", "Previous answer", "Calculate"][index];
+                label-size: index == 3 ? 19 * Viewport.text-unit : 10 * Viewport.text-unit;
+                function-key: true;
+                primary: index == 3;
+                enabled: index != 3 || !root.busy;
+                pressed => {
+                    if (index == 0) { root.edit("clear"); }
+                    else if (index == 1) { root.edit("backspace"); }
+                    else if (index == 2) { root.insert("ans"); }
+                    else { root.submit(); }
+                }
+            }
+        }
+    }
+}
+

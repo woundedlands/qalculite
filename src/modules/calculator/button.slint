@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Viewport } from "viewport.slint";
+import { Theme } from "../theme/palette.slint";
+
+export component CalcButton inherits Rectangle {
+    in property <string> label;
+    in property <string> description: label;
+    in property <image> icon;
+    in property <length> icon-size: 21 * Viewport.unit;
+    in property <bool> show-chevron;
+    in property <bool> function-key;
+    in property <bool> selected;
+    in property <bool> primary;
+    in property <bool> flat;
+    in property <bool> enabled: true;
+    in property <length> label-size: 13 * Viewport.text-unit;
+    callback pressed();
+
+    private property <color> fill: primary ? Theme.colors.accent :
+        selected ? Theme.colors.function-key : flat ? Theme.colors.canvas :
+        function-key ? Theme.colors.function-key : Theme.colors.key;
+    private property <color> foreground: primary ? Theme.colors.on-accent :
+        selected ? Theme.colors.accent : Theme.colors.ink;
+    private property <bool> rippling;
+    private property <duration> ripple-start;
+    private property <length> ripple-x;
+    private property <length> ripple-y;
+
+    min-height: 24 * Viewport.unit;
+    min-width: 21 * Viewport.unit;
+    border-radius: 5 * Viewport.unit;
+    border-width: flat && !selected && !keys.has-focus ? 0px : 1 * Viewport.unit;
+    border-color: keys.has-focus || selected || primary ? Theme.colors.accent : Theme.colors.border;
+    private property <float> interaction-tint: !enabled ? 0 : pointer.pressed ? 0.13 : pointer.has-hover ? 0.06 : 0;
+    animate interaction-tint { duration: 120ms; easing: ease-out; }
+    background: enabled ? fill.mix(foreground, 1 - interaction-tint) : Theme.colors.function-key;
+
+    accessible-role: button;
+    accessible-label: description;
+    accessible-enabled: enabled;
+    accessible-action-default => {
+        if (enabled) {
+            root.start-ripple(root.width / 2, root.height / 2);
+            root.pressed();
+        }
+    }
+
+    function start-ripple(x: length, y: length) {
+        root.ripple-x = x;
+        root.ripple-y = y;
+        root.ripple-start = animation-tick();
+        root.rippling = true;
+    }
+
+    Timer {
+        interval: 16ms;
+        running: root.rippling;
+        triggered => {
+            if (animation-tick() - root.ripple-start >= 240ms) {
+                root.rippling = false;
+            }
+        }
+    }
+
+    if root.rippling: Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+
+        Rectangle {
+            private property <float> progress: Math.min(1, Math.max(0, (animation-tick() - root.ripple-start) / 240ms));
+            private property <float> expansion: 1 - (1 - progress) * (1 - progress);
+            width: Math.sqrt(Math.pow(root.width / 1px, 2) + Math.pow(root.height / 1px, 2)) * 2px * expansion;
+            height: self.width;
+            x: root.ripple-x - self.width / 2;
+            y: root.ripple-y - self.height / 2;
+            border-radius: self.width / 2;
+            background: root.foreground.with-alpha(0.18 * (1 - progress));
+        }
+    }
+
+    Text {
+        visible: root.icon.width == 0;
+        text: root.label;
+        color: root.enabled ? root.foreground : Theme.colors.secondary;
+        font-size: root.label-size;
+        font-weight: root.primary || root.selected ? 650 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    if root.icon.width > 0: Image {
+        source: root.icon;
+        width: root.icon-size;
+        height: root.icon-size;
+        colorize: root.enabled ? root.foreground : Theme.colors.secondary;
+    }
+
+    if root.show-chevron: Image {
+        source: @image-url("chevron-down.svg");
+        width: 11 * Viewport.unit;
+        height: 11 * Viewport.unit;
+        x: root.width - self.width - 7 * Viewport.unit;
+        colorize: root.foreground;
+    }
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.start-ripple(root.width / 2, root.height / 2);
+                root.pressed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.start-ripple(self.mouse-x, self.mouse-y);
+            }
+        }
+        clicked => { root.pressed(); }
+    }
+}
+

@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Viewport } from "viewport.slint";
+import { Theme } from "../theme/palette.slint";
+export { Theme }
+import { CalcButton } from "button.slint";
+import { ChoicePicker } from "choice-picker.slint";
+import { Keypad } from "keypad.slint";
+import { HistoryEntry, HistoryPanel, PresetPanel } from "panels.slint";
+
+export component CalculatorWindow inherits Window {
+    title: "Qalculite";
+    icon: @image-url("assets/qalculite.png");
+    min-width: 200px;
+    min-height: 180px;
+    private property <length> scientific-width: 500px;
+    preferred-width: scientific-width;
+    private property <length> design-height: 432px;
+    preferred-height: design-height;
+    background: Theme.colors.canvas;
+
+    in property <string> parsed;
+    in property <string> answer;
+    in property <string> status;
+    in property <bool> busy;
+    in property <bool> preview-pending;
+    in property <string> preview-parsed;
+    in property <string> preview-answer;
+    out property <string> shown-answer: preview-answer == "" ? answer : preview-answer;
+    in property <[HistoryEntry]> history;
+    in-out property <string> input <=> expression.text;
+    in-out property <bool> exact;
+    in-out property <bool> fraction;
+    in-out property <int> angle;
+    in-out property <int> notation;
+    in-out property <int> base;
+    out property <bool> compact;
+    out property <float> content-scale: Viewport.scale;
+    out property <float> text-scale: Viewport.text-scale;
+    changed width => { root.update-viewport(root.width, root.height); }
+    changed height => { root.update-viewport(root.width, root.height); }
+
+    public function update-viewport(width: length, height: length) {
+        if (width > 0px && height > 0px) {
+            let horizontal = width / (root.scientific-width * 0.8);
+            let vertical = height / root.design-height;
+            root.compact = horizontal < vertical;
+            Viewport.scale = Math.min(horizontal, vertical);
+            Viewport.text-scale = Math.max(0.9, width / root.scientific-width);
+        }
+    }
+    private property <int> panel;
+    private property <[string]> angles: ["RAD", "DEG", "GRAD"];
+    private property <[string]> notations: ["Normal", "Scientific", "Engineering"];
+    private property <[string]> bases: ["Decimal", "Hexadecimal", "Binary", "Octal"];
+
+    callback evaluate();
+    callback type-key(string);
+    callback wrap(string, int, int);
+    callback browse-history(bool);
+    callback clear-history();
+    callback input-edited();
+    callback schedule-preview();
+    callback cancel-preview();
+
+    function did-edit() {
+        root.input-edited();
+        root.schedule-preview();
+    }
+
+    forward-focus: expression;
+    init => { expression.focus(); }
+
+    public function place-caret(offset: int) {
+        expression.focus();
+        expression.set-selection-offsets(offset, offset);
+    }
+
+    function insert(value: string) {
+        expression.focus();
+        root.type-key(value);
+    }
+
+    function submit() {
+        expression.focus();
+        root.evaluate();
+    }
+
+    function edit(action: string) {
+        expression.focus();
+        if (action == "clear") {
+            expression.text = "";
+            root.did-edit();
+        } else if (action == "backspace") {
+            root.type-key(Key.Backspace);
+        } else if (action == "left") {
+            root.type-key(Key.LeftArrow);
+        } else if (action == "right") {
+            root.type-key(Key.RightArrow);
+        } else if (action == "previous" || action == "next") {
+            root.browse-history(action == "previous");
+        } else if (action == "wrap") {
+            root.wrap(expression.text, expression.anchor-position-byte-offset, expression.cursor-position-byte-offset);
+        } else if (action == "store") {
+            expression.text = "name := ans";
+            expression.set-selection-offsets(0, 4);
+            root.did-edit();
+        } else if (action == "functions") {
+            root.panel = 3;
+        } else if (action == "conversion") {
+            root.panel = 2;
+        }
+    }
+
+    VerticalLayout {
+        padding: 7 * Viewport.unit;
+        spacing: 5 * Viewport.unit;
+
+        Rectangle {
+            background: Theme.colors.surface;
+            border-radius: 8 * Viewport.unit;
+            border-width: 1 * Viewport.unit;
+            border-color: Theme.colors.border;
+            min-height: 140 * Viewport.unit;
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding: 1 * Viewport.unit;
+                spacing: 0px;
+
+                HorizontalLayout {
+                    padding-left: 9 * Viewport.unit;
+                    padding-right: 6 * Viewport.unit;
+                    padding-top: 6 * Viewport.unit;
+                    padding-bottom: 5 * Viewport.unit;
+                    spacing: 8 * Viewport.unit;
+                    min-height: Math.max(44 * Viewport.unit, 34 * Viewport.text-unit);
+                    vertical-stretch: 1;
+
+                    Rectangle {
+                        clip: true;
+                        horizontal-stretch: 1;
+                        Text {
+                            width: parent.width;
+                            visible: expression.text == "";
+                            text: "Enter an expression";
+                            color: Theme.colors.secondary;
+                            vertical-alignment: center;
+                            font-size: 16 * Viewport.text-unit;
+                        }
+                        expression := TextInput {
+                            single-line: true;
+                            font-size: 18 * Viewport.text-unit;
+                            text-cursor-width: Math.max(1px, Viewport.unit);
+                            color: Theme.colors.ink;
+                            vertical-alignment: center;
+                            selection-background-color: Theme.colors.accent;
+                            selection-foreground-color: Theme.colors.on-accent;
+                            accessible-label: "Expression";
+                            accepted => { root.submit(); }
+                            edited => { root.did-edit(); }
+                            key-pressed(event) => {
+                                if (event.text == Key.Escape) {
+                                    root.edit("clear");
+                                    return accept;
+                                }
+                                if (!event.modifiers.control && !event.modifiers.shift &&
+                                    (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+                                    root.browse-history(event.text == Key.UpArrow);
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: Math.max(40 * Viewport.unit, 36 * Viewport.text-unit);
+                        CalcButton {
+                            icon: @image-url("backspace.svg");
+                            icon-size: 25 * Viewport.text-unit;
+                            description: "Clear expression";
+                            width: parent.width;
+                            height: Math.max(32 * Viewport.unit, 28 * Viewport.text-unit);
+                            y: (parent.height - self.height) / 2;
+                            function-key: true;
+                            enabled: expression.text != "";
+                            pressed => { root.edit("clear"); }
+                        }
+                    }
+                }
+
+                Rectangle { height: 1 * Viewport.unit; background: Theme.colors.border; }
+
+                HorizontalLayout {
+                    min-height: 25 * Viewport.unit;
+                    padding-left: 9 * Viewport.unit;
+                    padding-right: 9 * Viewport.unit;
+                    spacing: 8 * Viewport.unit;
+                    Text {
+                        text: root.preview-answer != "" ? root.preview-parsed : root.parsed;
+                        color: Theme.colors.secondary;
+                        font-size: 11 * Viewport.text-unit;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        min-width: 0px;
+                        horizontal-stretch: 1;
+                    }
+                    if !root.compact: CalcButton {
+                        label: root.angles[root.angle];
+                        description: "Angle unit: " + self.label;
+                        width: 43 * Viewport.unit;
+                        height: 22 * Viewport.unit;
+                        y: (parent.height - self.height) / 2;
+                        label-size: 10 * Viewport.text-unit;
+                        function-key: true;
+                        pressed => { root.angle = Math.mod(root.angle + 1, 3); root.schedule-preview(); expression.focus(); }
+                    }
+                }
+
+                Rectangle { height: 1 * Viewport.unit; background: Theme.colors.border; }
+
+                VerticalLayout {
+                    padding-left: 9 * Viewport.unit;
+                    padding-right: 9 * Viewport.unit;
+                    padding-top: 5 * Viewport.unit;
+                    padding-bottom: 5 * Viewport.unit;
+                    spacing: 2 * Viewport.unit;
+                    min-height: 63 * Viewport.unit;
+                    vertical-stretch: 2;
+
+                    result := TextInput {
+                        text: root.shown-answer;
+                        read-only: true;
+                        single-line: false;
+                        font-size: root.shown-answer.character-count > 36 ? 20 * Viewport.text-unit : 28 * Viewport.text-unit;
+                        color: Theme.colors.ink;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        selection-background-color: Theme.colors.accent;
+                        selection-foreground-color: Theme.colors.on-accent;
+                        accessible-label: "Result";
+                        min-width: 0px;
+                        min-height: 36 * Viewport.unit;
+                        vertical-stretch: 1;
+                    }
+                    Text {
+                        text: root.busy || root.preview-answer == "" ? root.status : "Preview";
+                        color: root.busy || root.preview-answer != "" ? Theme.colors.secondary : Theme.colors.error;
+                        font-size: 11 * Viewport.text-unit;
+                        overflow: elide;
+                        min-width: 0px;
+                        min-height: 15 * Viewport.unit;
+                        horizontal-alignment: right;
+                        accessible-role: text;
+                        accessible-label: root.status;
+                    }
+                }
+            }
+        }
+
+        if !root.compact: HorizontalLayout {
+            spacing: 4 * Viewport.unit;
+            min-height: 26 * Viewport.unit;
+            for tab[index] in ["Keypad", "History", "Conversion"]: CalcButton {
+                label: tab;
+                width: index == 2 ? 77 * Viewport.unit : 60 * Viewport.unit;
+                label-size: 10 * Viewport.text-unit;
+                selected: root.panel == index || (index == 0 && root.panel == 3);
+                flat: true;
+                pressed => { root.panel = index; expression.focus(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            CalcButton {
+                label: "Theme · " + Theme.colors.name;
+                width: 90 * Viewport.unit;
+                label-size: 11 * Viewport.text-unit;
+                description: "Switch theme. Current theme: " + Theme.colors.name;
+                pressed => { Theme.next(); expression.focus(); }
+            }
+        }
+
+        Rectangle {
+            min-height: 200 * Viewport.unit;
+            vertical-stretch: 2;
+
+            if root.compact || root.panel == 0: VerticalLayout {
+                spacing: 4 * Viewport.unit;
+
+                if !root.compact: HorizontalLayout {
+                    spacing: 4 * Viewport.unit;
+                    min-height: 26 * Viewport.unit;
+                    CalcButton {
+                        label: "Exact";
+                        description: "Exact results";
+                        selected: root.exact;
+                        horizontal-stretch: 1;
+                        label-size: 10 * Viewport.text-unit;
+                        pressed => { root.exact = !root.exact; root.schedule-preview(); expression.focus(); }
+                    }
+                    CalcButton {
+                        label: "a/b";
+                        description: "Fractional results";
+                        selected: root.fraction;
+                        horizontal-stretch: 1;
+                        label-size: 10 * Viewport.text-unit;
+                        pressed => { root.fraction = !root.fraction; root.schedule-preview(); expression.focus(); }
+                    }
+                    ChoicePicker {
+                        choices: root.notations;
+                        current-index: root.notation;
+                        description: "Change notation: " + root.notations[root.notation];
+                        horizontal-stretch: 2;
+                        label-size: 12 * Viewport.text-unit;
+                        chosen(index) => { root.notation = index; root.schedule-preview(); expression.focus(); }
+                    }
+                    ChoicePicker {
+                        choices: root.bases;
+                        current-index: root.base;
+                        description: "Change output base: " + root.bases[root.base];
+                        horizontal-stretch: 2;
+                        label-size: 12 * Viewport.text-unit;
+                        chosen(index) => { root.base = index; root.schedule-preview(); expression.focus(); }
+                    }
+                }
+
+                if root.compact: HorizontalLayout {
+                    spacing: 4 * Viewport.unit;
+                    min-height: 26 * Viewport.unit;
+                    ChoicePicker {
+                        choices: root.bases;
+                        current-index: root.base;
+                        description: "Change output base: " + root.bases[root.base];
+                        horizontal-stretch: 1;
+                        label-size: 12 * Viewport.text-unit;
+                        chosen(index) => { root.base = index; root.schedule-preview(); expression.focus(); }
+                    }
+                    CalcButton {
+                        label: "Theme · " + Theme.colors.name;
+                        width: 90 * Viewport.unit;
+                        label-size: 11 * Viewport.text-unit;
+                        description: "Switch theme. Current theme: " + Theme.colors.name;
+                        pressed => { Theme.next(); expression.focus(); }
+                    }
+                }
+
+                Keypad {
+                    vertical-stretch: 1;
+                    busy: root.busy;
+                    compact: root.compact;
+                    insert(value) => { root.insert(value); }
+                    edit(action) => { root.edit(action); }
+                    submit => { root.submit(); }
+                }
+            }
+
+            if !root.compact && root.panel == 1: HistoryPanel {
+                entries: root.history;
+                recall(expression) => {
+                    root.input = expression;
+                    root.place-caret(2147483647);
+                    root.did-edit();
+                    root.panel = 0;
+                }
+                clear => { root.clear-history(); }
+            }
+
+            if !root.compact && (root.panel == 2 || root.panel == 3): PresetPanel {
+                conversion: root.panel == 2;
+                choose(value) => {
+                    if (root.panel == 2) {
+                        if (expression.text == "") {
+                            expression.text = "ans";
+                        }
+                        root.place-caret(2147483647);
+                        root.insert(" to " + value);
+                    } else {
+                        root.insert(value);
+                    }
+                    root.panel = 0;
+                }
+            }
+        }
+    }
+}

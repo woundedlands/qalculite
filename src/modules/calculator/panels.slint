@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Viewport } from "viewport.slint";
+import { Theme } from "../theme/palette.slint";
+import { CalcButton } from "button.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct HistoryEntry {
+    expression: string,
+    answer: string,
+}
+
+export component HistoryPanel inherits VerticalLayout {
+    in property <[HistoryEntry]> entries;
+    callback recall(string);
+    callback clear();
+
+    spacing: 6 * Viewport.unit;
+
+    HorizontalLayout {
+        Text {
+            text: root.entries.length == 0 ? "No calculations yet" : "Recent calculations";
+            color: Theme.colors.secondary;
+            vertical-alignment: center;
+            font-size: 14 * Viewport.text-unit;
+            horizontal-stretch: 1;
+        }
+        CalcButton {
+            label: "Clear history";
+            width: 105 * Viewport.unit;
+            label-size: 13 * Viewport.text-unit;
+            enabled: root.entries.length > 0;
+            flat: true;
+            pressed => { root.clear(); }
+        }
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        viewport-width: self.visible-width;
+
+        VerticalLayout {
+            width: parent.width;
+            spacing: 5 * Viewport.unit;
+            for entry in root.entries: Rectangle {
+                height: 52 * Viewport.unit;
+                border-width: 1 * Viewport.unit;
+                border-color: Theme.colors.border;
+                background: area.has-hover ? Theme.colors.function-key : Theme.colors.surface;
+                border-radius: 7 * Viewport.unit;
+                accessible-role: button;
+                accessible-label: entry.expression + " = " + entry.answer;
+                accessible-action-default => { root.recall(entry.expression); }
+
+                VerticalLayout {
+                    padding-left: 12 * Viewport.unit;
+                    padding-right: 12 * Viewport.unit;
+                    padding-top: 5 * Viewport.unit;
+                    padding-bottom: 5 * Viewport.unit;
+                    Text {
+                        text: entry.expression;
+                        color: Theme.colors.secondary;
+                        font-size: 13 * Viewport.text-unit;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: entry.answer;
+                        color: Theme.colors.ink;
+                        font-size: 16 * Viewport.text-unit;
+                        overflow: elide;
+                    }
+                }
+                area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.recall(entry.expression); }
+                }
+            }
+        }
+    }
+}
+
+export component PresetPanel inherits VerticalLayout {
+    in property <bool> conversion;
+    callback choose(string);
+
+    spacing: 6 * Viewport.unit;
+    Text {
+        text: root.conversion ? "Convert to a unit or number base" : "Insert a function";
+        color: Theme.colors.secondary;
+        font-size: 14 * Viewport.text-unit;
+        min-height: 25 * Viewport.unit;
+    }
+
+    for row in root.conversion ? [
+        [{ name: "Kilometers", value: "km" }, { name: "Meters", value: "m" }, { name: "Miles", value: "mi" }, { name: "Feet", value: "ft" }],
+        [{ name: "Kilograms", value: "kg" }, { name: "Grams", value: "g" }, { name: "Pounds", value: "lb" }, { name: "Ounces", value: "oz" }],
+        [{ name: "Hours", value: "h" }, { name: "Minutes", value: "min" }, { name: "Seconds", value: "s" }, { name: "Liters", value: "L" }],
+        [{ name: "Celsius", value: "°C" }, { name: "Fahrenheit", value: "°F" }, { name: "Hexadecimal", value: "hex" }, { name: "Binary", value: "bin" }],
+    ] : [
+        [{ name: "Square root", value: "sqrt(" }, { name: "Absolute value", value: "abs(" }, { name: "Logarithm", value: "log(" }, { name: "Exponential", value: "exp(" }],
+        [{ name: "Arc sine", value: "asin(" }, { name: "Arc cosine", value: "acos(" }, { name: "Arc tangent", value: "atan(" }, { name: "Hyperbolic sine", value: "sinh(" }],
+        [{ name: "Mean", value: "mean(" }, { name: "Median", value: "median(" }, { name: "Minimum", value: "min(" }, { name: "Maximum", value: "max(" }],
+        [{ name: "Floor", value: "floor(" }, { name: "Ceiling", value: "ceil(" }, { name: "Round", value: "round(" }, { name: "Solve", value: "solve(" }],
+    ]: HorizontalLayout {
+        spacing: 5 * Viewport.unit;
+        vertical-stretch: 1;
+        for preset in row: CalcButton {
+            label: preset.name;
+            label-size: 13 * Viewport.text-unit;
+            horizontal-stretch: 1;
+            pressed => { root.choose(preset.value); }
+        }
+    }
+}
+

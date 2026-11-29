@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+export global Viewport {
+    in-out property <float> scale: 1;
+    in-out property <float> text-scale: 1;
+    out property <length> text-unit: 1px * text-scale;
+    out property <length> unit: 1px * scale;
+}
+

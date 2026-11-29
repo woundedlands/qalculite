@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Viewport } from "viewport.slint";
+import { Theme } from "../theme/palette.slint";
+import { CalcButton } from "button.slint";
+
+export component ChoicePicker inherits CalcButton {
+    in property <[string]> choices;
+    in property <int> current-index;
+    callback chosen(int);
+
+    private property <int> active-index;
+
+    label: choices[current-index];
+    show-chevron: true;
+    pressed => {
+        root.active-index = root.current-index;
+        menu.show();
+    }
+
+    function choose(index: int) {
+        menu.close();
+        root.chosen(index);
+    }
+
+    menu := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 3 * Viewport.unit;
+        width: Math.max(root.width, 106 * Viewport.unit);
+        height: 6 * Viewport.unit + root.choices.length * 26 * Viewport.unit;
+        close-policy: close-on-click-outside;
+        forward-focus: menu-focus;
+
+        Rectangle {
+            border-radius: 6 * Viewport.unit;
+            border-width: 1 * Viewport.unit;
+            border-color: Theme.colors.border;
+            background: Theme.colors.surface;
+
+            menu-focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                        root.active-index = Math.mod(root.active-index + root.choices.length +
+                            (event.text == Key.UpArrow ? -1 : 1), root.choices.length);
+                    } else if (event.text == Key.Return) {
+                        root.choose(root.active-index);
+                    } else if (event.text == Key.Escape) {
+                        menu.close();
+                    } else {
+                        return reject;
+                    }
+                    return accept;
+                }
+            }
+
+            VerticalLayout {
+                padding: 3 * Viewport.unit;
+                spacing: 2 * Viewport.unit;
+                for option[index] in root.choices: CalcButton {
+                    label: option;
+                    label-size: 11 * Viewport.text-unit;
+                    height: 24 * Viewport.unit;
+                    flat: true;
+                    selected: index == root.active-index;
+                    pressed => { root.choose(index); }
+                }
+            }
+        }
+    }
+}
+

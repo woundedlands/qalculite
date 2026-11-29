@@ -1,0 +1,26 @@
+Qalculite
+Source and release downloads: https://github.com/woundedlands/qalculite
+The application's license is included in LICENSE.
+
+Calculation engine
+This package includes the Qalculate 5.9.0 command-line engine, definitions,
+Gnuplot, and the required DLLs from Qalculate's Windows x64 portable release.
+Its copyright notices and dependency licenses are installed under engine/.
+Release, portable binary, and libqalculate source:
+https://github.com/Qalculate/libqalculate/releases/tag/v5.9.0
+The Qalculite repository also includes the matching libqalculate source
+archive and records the exact Windows binary archive and packaging recipe.
+https://github.com/woundedlands/qalculite/tree/main/vendor/qalculate
+
+Application icon
+Reused from Qalculate GTK's data/icons at commit
+80e018174df2341c232c85fce8aaa533f47f51a3. The source artwork credits the Yaru
+Team, the Suru template by Sam Hewitt, and original Suru designs by Matthieu
+James. The PNG artwork is unchanged and is also packaged as a Windows icon.
+https://github.com/Qalculate/qalculate-gtk/tree/80e018174df2341c232c85fce8aaa533f47f51a3/data/icons
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Slint
+Qalculite uses Slint 1.15.1 under its GPLv3 license option.
+https://github.com/slint-ui/slint/tree/v1.15.1
+
